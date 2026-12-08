@@ -2,12 +2,231 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Secretária de SMS</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#102b46">
+<title>Secretária de SMS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f8;color:#243447;font-family:Arial,sans-serif}
+header{background:#102b46;color:white;padding:25px 18px}
+header h1{margin:0;font-size:25px}
+header p{margin:8px 0 0;color:#d5e2ef}
+main{max-width:750px;margin:auto;padding:18px}
+.card{background:white;padding:18px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #0000000c}
+h2{font-size:18px;margin:0 0 15px}
+label{display:block;font-size:14px;font-weight:bold;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccd5df;border-radius:8px;font-size:16px;background:white}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:8px;padding:13px 16px;font-size:15px;font-weight:bold;cursor:pointer}
+.primary{background:#1265a8;color:white;width:100%;margin-top:14px}
+.secondary{background:#e7eef5;color:#173b5b}
+.danger{background:#fce8e8;color:#a32626}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+.record{border:1px solid #e0e6ed;border-radius:9px;padding:14px;margin-top:12px}
+.record p{line-height:1.5;white-space:pre-wrap}
+.meta{font-size:12px;color:#657487}
+.status{font-weight:bold;color:#1265a8}
+.empty{color:#758397;text-align:center;padding:20px}
+footer{text-align:center;color:#758397;font-size:12px;padding:20px}
+</style>
 </head>
 <body>
-  <h1>Secretária de SMS</h1>
-  <p>Aplicativo em fase inicial de configuração.</p>
+<header>
+<h1>Secretária de SMS</h1>
+<p>Assistente pessoal de Segurança do Trabalho e QSMS</p>
+</header>
+<main>
+<section class="card">
+<h2>Meu embarque</h2>
+<label>Data de embarque</label>
+<input type="date" id="embarque">
+<label>Desembarque previsto</label>
+<input type="date" id="desembarque">
+<button class="secondary" onclick="salvarEmbarque()">Salvar período</button>
+<p class="meta" id="periodo"></p>
+</section>
+<section class="card">
+<h2>Registrar atividade</h2>
+<label>Data da atividade</label>
+<input type="date" id="data">
+<label>Classificação</label>
+<select id="categoria">
+<option>Atividade realizada</option>
+<option>Solicitação do cliente</option>
+<option>Reunião de QSMS</option>
+<option>Inspeção de segurança</option>
+<option>Ocorrência</option>
+<option>Treinamento</option>
+<option>Documento</option>
+<option>Decisão ou orientação</option>
+<option>Pendência</option>
+<option>Outros assuntos</option>
+</select>
+<label>Relato da atividade</label>
+<textarea id="relato" placeholder="Digite ou dite o que aconteceu..."></textarea>
+<div class="actions">
+<button class="secondary" onclick="ditar()">🎙 Ditar por voz</button>
+<button class="secondary" onclick="document.getElementById('relato').value=''">Limpar</button>
+</div>
+<label>Status</label>
+<select id="status">
+<option>Registrado</option>
+<option>Em andamento</option>
+<option>Pendente</option>
+<option>Aguardando cliente</option>
+<option>Aguardando documentação</option>
+<option>Concluído</option>
+<option>Cancelado</option>
+</select>
+<button class="primary" onclick="salvarRegistro()">SALVAR ATIVIDADE</button>
+<p class="meta" id="aviso"></p>
+</section>
+<section class="card">
+<h2>Meus registros</h2>
+<input id="busca" placeholder="Pesquisar atividades..." oninput="mostrarRegistros()">
+<div id="registros"></div>
+<div class="actions">
+<button class="secondary" onclick="exportar()">Exportar backup</button>
+<button class="secondary" onclick="mostrarRegistros()">Atualizar lista</button>
+</div>
+</section>
+</main>
+<footer>Secretária de SMS • Versão inicial</footer>
+<script>
+const chave="secretaria_sms_registros";
+const chaveEmbarque="secretaria_sms_embarque";
+let registros=JSON.parse(localStorage.getItem(chave)||"[]");
+const hoje=new Date();
+document.getElementById("data").value=
+new Date(hoje.getTime()-hoje.getTimezoneOffset()*60000)
+.toISOString().slice(0,10);
+function salvarDados(){
+localStorage.setItem(chave,JSON.stringify(registros));
+}
+function salvarEmbarque(){
+const dados={
+inicio:document.getElementById("embarque").value,
+fim:document.getElementById("desembarque").value
+};
+localStorage.setItem(chaveEmbarque,JSON.stringify(dados));
+mostrarEmbarque();
+}
+function mostrarEmbarque(){
+const dados=JSON.parse(localStorage.getItem(chaveEmbarque)||"{}");
+document.getElementById("embarque").value=dados.inicio||"";
+document.getElementById("desembarque").value=dados.fim||"";
+document.getElementById("periodo").textContent=
+dados.inicio?"Período cadastrado: "+dados.inicio+" até "+(dados.fim||"não informado"):"Nenhum período cadastrado.";
+}
+function salvarRegistro(){
+const relato=document.getElementById("relato").value.trim();
+if(!relato){
+alert("Digite ou dite o relato antes de salvar.");
+return;
+}
+const agora=new Date();
+registros.unshift({
+id:Date.now(),
+data:document.getElementById("data").value,
+lancamento:agora.toLocaleString("pt-BR"),
+categoria:document.getElementById("categoria").value,
+relato:relato,
+status:document.getElementById("status").value,
+embarque:localStorage.getItem(chaveEmbarque)||""
+});
+salvarDados();
+document.getElementById("relato").value="";
+document.getElementById("aviso").textContent="Atividade salva com sucesso.";
+mostrarRegistros();
+}
+function ditar(){
+const Reconhecimento=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!Reconhecimento){
+alert("O ditado por voz não está disponível neste navegador. Tente abrir o aplicativo pelo Google Chrome.");
+return;
+}
+const reconhecimento=new Reconhecimento();
+reconhecimento.lang="pt-BR";
+reconhecimento.continuous=true;
+reconhecimento.interimResults=false;
+reconhecimento.onresult=function(event){
+let texto="";
+for(let i=event.resultIndex;i<event.results.length;i++){
+texto+=event.results[i][0].transcript+" ";
+}
+document.getElementById("relato").value+=" "+texto;
+};
+reconhecimento.onerror=function(){
+alert("Não foi possível reconhecer a fala. Verifique a permissão do microfone e a conexão.");
+};
+reconhecimento.onend=function(){
+document.getElementById("aviso").textContent="Ditado encerrado.";
+};
+reconhecimento.start();
+document.getElementById("aviso").textContent="Ouvindo... fale seu relato.";
+}
+function alterarStatus(id){
+const item=registros.find(r=>r.id===id);
+if(!item)return;
+const novo=prompt("Digite o novo status:\nRegistrado, Em andamento, Pendente, Aguardando cliente, Aguardando documentação, Concluído ou Cancelado",item.status);
+const permitidos=["Registrado","Em andamento","Pendente","Aguardando cliente","Aguardando documentação","Concluído","Cancelado"];
+if(novo&&permitidos.includes(novo)){
+item.status=novo;
+salvarDados();
+mostrarRegistros();
+}else if(novo){
+alert("Status não reconhecido. Nenhuma alteração foi feita.");
+}
+}
+function excluirRegistro(id){
+if(!confirm("Deseja realmente excluir este registro?"))return;
+registros=registros.filter(r=>r.id!==id);
+salvarDados();
+mostrarRegistros();
+}
+function mostrarRegistros(){
+const termo=document.getElementById("busca").value.toLowerCase();
+const area=document.getElementById("registros");
+const lista=registros.filter(r=>
+(r.relato+" "+r.categoria+" "+r.status).toLowerCase().includes(termo)
+);
+if(!lista.length){
+area.innerHTML='<div class="empty">Nenhum registro encontrado.</div>';
+return;
+}
+area.innerHTML=lista.map(r=>`
+<div class="record">
+<div class="meta">${r.data} • Lançado em ${r.lancamento}</div>
+<strong>${r.categoria}</strong>
+<p>${escapar(r.relato)}</p>
+<div class="status">Status: ${r.status}</div>
+<div class="actions">
+<button class="secondary" onclick="alterarStatus(${r.id})">Alterar status</button>
+<button class="danger" onclick="excluirRegistro(${r.id})">Excluir</button>
+</div>
+</div>`).join("");
+}
+function escapar(texto){
+return texto.replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+function exportar(){
+const arquivo=new Blob(
+[JSON.stringify({registros:registros,embarque:localStorage.getItem(chaveEmbarque)},null,2)],
+{type:"application/json"}
+);
+const url=URL.createObjectURL(arquivo);
+const link=document.createElement("a");
+link.href=url;
+link.download="backup_secretaria_sms.json";
+link.click();
+URL.revokeObjectURL(url);
+}
+mostrarEmbarque();
+mostrarRegistros();
+</script>
 </body>
 </html>
